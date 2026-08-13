@@ -2,8 +2,10 @@ package ru.netology.servlet;
 
 import ru.netology.constants.HttpMethodConstants;
 import ru.netology.model.Post;
-import ru.netology.repository.PostRepository;
+import ru.netology.service.PostService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import ru.netology.config.AppConfig;
 
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
@@ -14,8 +16,15 @@ import java.util.List;
 
 @WebServlet("/api/posts/*")
 public class PostServlet extends HttpServlet {
-    private final PostRepository repository = new PostRepository();
+    private PostService service;
     private final ObjectMapper mapper = new ObjectMapper();
+
+    @Override
+    public void init() {
+        AnnotationConfigApplicationContext context =
+                new AnnotationConfigApplicationContext(AppConfig.class);
+        service = context.getBean(PostService.class);
+    }
 
     @Override
     protected void service(HttpServletRequest req, HttpServletResponse resp) throws IOException {
@@ -50,13 +59,13 @@ public class PostServlet extends HttpServlet {
     }
 
     private void getAllPosts(HttpServletResponse resp) throws IOException {
-        List<Post> posts = repository.findAll();
+        List<Post> posts = service.findAll();
         resp.setContentType("application/json");
         mapper.writeValue(resp.getWriter(), posts);
     }
 
     private void getPostById(long id, HttpServletResponse resp) throws IOException {
-        Post post = repository.findById(id);
+        Post post = service.findById(id);
         if (post == null) {
             resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
             return;
@@ -68,7 +77,7 @@ public class PostServlet extends HttpServlet {
     private void createPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         Post post = mapper.readValue(req.getReader(), Post.class);
         if (post.getId() == 0) {
-            Post saved = repository.save(post);
+            Post saved = service.save(post);
             resp.setStatus(HttpServletResponse.SC_CREATED);
             mapper.writeValue(resp.getWriter(), saved);
         } else {
@@ -80,7 +89,7 @@ public class PostServlet extends HttpServlet {
         Post post = mapper.readValue(req.getReader(), Post.class);
         post.setId(id);
         try {
-            Post updated = repository.save(post);
+            Post updated = service.save(post);
             resp.setContentType("application/json");
             mapper.writeValue(resp.getWriter(), updated);
         } catch (IllegalArgumentException e) {
@@ -89,7 +98,7 @@ public class PostServlet extends HttpServlet {
     }
 
     private void deletePost(long id, HttpServletResponse resp) {
-        repository.deleteById(id);
+        service.deleteById(id);
         resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
     }
 }
